@@ -1,0 +1,17 @@
+{
+  "name": "gemelo-agronomia",
+  "version": "1.1.0",
+  "private": true,
+  "description": "Gemelo digital del edificio de Agronomía (UNS): muestra en qué oficina está cada PC y cuál falla.",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test \"test/*.test.js\""
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "three": "^0.187.0"
+  }
+}

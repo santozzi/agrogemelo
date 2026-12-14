@@ -1,0 +1,31 @@
+name: gemelo-agronomia
+
+services:
+  gemelo:
+    build: .
+    image: gemelo-agronomia:1.1.0
+    restart: unless-stopped
+    ports:
+      - "${PUERTO:-8097}:8097"
+    environment:
+      # Clave de la web: hace falta para editar el modelo y manejar incidencias.
+      CLAVE_EDICION: ${CLAVE_EDICION:-}
+      # Una clave por sistema que usa la API: nombre:clave,nombre:clave
+      CLAVES: ${CLAVES:-}
+      # Clave de los scripts de las PCs (solo latido y reportar).
+      CLAVE_PC: ${CLAVE_PC:-}
+      # Avisos: una o varias URLs separadas por coma, y/o un bot de Telegram.
+      WEBHOOK_URL: ${WEBHOOK_URL:-}
+      TELEGRAM_TOKEN: ${TELEGRAM_TOKEN:-}
+      TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
+      # Dirección con la que se arman los enlaces de los avisos.
+      URL_PUBLICA: ${URL_PUBLICA:-}
+      # Cada cuántos segundos se hace ping a los equipos con IP (0 = nunca).
+      PING_INTERVALO: ${PING_INTERVALO:-60}
+      # Cuántos segundos vale un latido como "la PC responde".
+      LATIDO_VIGENCIA: ${LATIDO_VIGENCIA:-600}
+      # 0 = un latido de una PC desconocida no la da de alta.
+      AUTORREGISTRO: ${AUTORREGISTRO:-1}
+      TZ: America/Argentina/Buenos_Aires
+    volumes:
+      - ./datos:/datos

@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>API · Gemelo digital de Agronomía</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<style>
+  :root { --fondo: #0d1218; --panel: #131a23; --borde: #263241; --texto: #dbe4ee; --tenue: #8b98a8; --acento: #4f8cff; --rojo: #ff4d4f; --verde: #3ecf6e; --ambar: #f0a830; --mono: ui-monospace, 'Cascadia Code', Consolas, monospace; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--fondo); color: var(--texto); font: 15px/1.55 system-ui, 'Segoe UI', sans-serif; }
+  main { max-width: 920px; margin: 0 auto; padding: 28px 22px 80px; }
+  h1 { font-size: 26px; margin: 0 0 4px; }
+  h2 { font-size: 20px; margin: 38px 0 10px; padding-top: 14px; border-top: 1px solid var(--borde); }
+  h3 { font-size: 16px; margin: 24px 0 6px; }
+  a { color: var(--acento); }
+  p, li { color: var(--texto); }
+  .tenue { color: var(--tenue); }
+  code { font-family: var(--mono); font-size: 0.9em; background: #1a232e; padding: 1px 5px; border-radius: 4px; }
+  pre { font-family: var(--mono); font-size: 12.8px; background: var(--panel); border: 1px solid var(--borde); border-radius: 8px; padding: 12px 14px; overflow-x: auto; line-height: 1.45; }
+  pre code { background: none; padding: 0; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; margin: 8px 0; }
+  th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--borde); vertical-align: top; }
+  th { color: var(--tenue); font-weight: 600; font-size: 12.5px; }
+  td:first-child { white-space: nowrap; }
+  .m { display: inline-block; min-width: 54px; font: 600 11.5px var(--mono); padding: 2px 6px; border-radius: 4px; text-align: center; }
+  .GET { background: #15301f; color: #7ee2a0; } .POST { background: #1b2c4a; color: #9cc0ff; } .PUT { background: #3a2c12; color: #ffc766; } .PATCH { background: #3a2c12; color: #ffc766; }
+  .nota { background: #1a232e; border-left: 3px solid var(--acento); padding: 10px 14px; border-radius: 6px; margin: 12px 0; }
+  .alerta { border-left-color: var(--ambar); }
+  nav.indice { columns: 2; font-size: 14px; margin-top: 14px; }
+  nav.indice a { display: block; padding: 2px 0; }
+  header { display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap; }
+  .volver { font-size: 14px; }
+  @media (max-width: 640px) { nav.indice { columns: 1; } }
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div><h1>API del gemelo digital</h1><p class="tenue" style="margin:0">Departamento de Agronomía · UNS</p></div>
+  <a class="volver" href="./">← Volver al edificio</a>
+</header>
+
+<p>Con esta API, otros sistemas (MeshCentral, el Panel de PCs, un monitor, un script o un bot) pueden <strong>abrir incidencias</strong>, preguntar <strong>dónde está un equipo</strong> y dar de alta equipos. Cada incidencia aparece al instante en el edificio 3D, con su oficina pintada de rojo, y puede disparar un aviso por Telegram o por webhook.</p>
+<p>Todas las rutas empiezan con <code>/api/v1</code> y hablan JSON. <code>GET /api/v1</code> devuelve la lista de rutas.</p>
+
+<nav class="indice">
+  <a href="#claves">Claves</a>
+  <a href="#incidencias">Incidencias</a>
+  <a href="#equipos">Equipos y oficinas</a>
+  <a href="#consultas">Ubicar, resumen y salud</a>
+  <a href="#avisos">Avisos: webhook y Telegram</a>
+  <a href="#pcs">Scripts para las PCs</a>
+  <a href="#ejemplos">Ejemplos de integración</a>
+  <a href="#errores">Errores</a>
+</nav>
+
+<h2 id="claves">Claves</h2>
+<p>Leer no pide clave. Para escribir, la clave va en la cabecera <code>x-clave</code> o como <code>Authorization: Bearer …</code>. Se configuran con variables de entorno, en el <code>.env</code> del docker compose:</p>
+<table>
+  <tr><th>Variable</th><th>Para qué</th><th>Origen que queda registrado</th></tr>
+  <tr><td><code>CLAVE_EDICION</code></td><td>La que se usa desde la web. Permite todo.</td><td><code>web</code></td></tr>
+  <tr><td><code>CLAVES</code></td><td>Una por sistema, separadas por comas: <code>meshcentral:xxxx,panel:yyyy</code> (mínimo 8 caracteres). Permiten todo.</td><td>el nombre (<code>meshcentral</code>…)</td></tr>
+  <tr><td><code>CLAVE_PC</code></td><td>La de los scripts instalados en cada PC. Solo sirve para mandar latidos y reportar un problema <em>de un equipo</em>.</td><td><code>pc</code></td></tr>
+</table>
+<div class="nota alerta">Si no hay <code>CLAVE_EDICION</code> ni <code>CLAVES</code>, cualquiera en la red puede escribir. Está bien para probar, no para dejarlo andando.</div>
+
+<h2 id="incidencias">Incidencias</h2>
+<p>Una incidencia es un problema en un <strong>equipo</strong> o en una <strong>oficina</strong> (sin equipo: la red de la oficina, la impresora compartida). Tiene número correlativo, estado, prioridad, categoría, responsable e historial.</p>
+<table>
+  <tr><th>Campo</th><th>Valores</th></tr>
+  <tr><td><code>estado</code></td><td><code>abierta</code> · <code>en_curso</code> · <code>resuelta</code> · <code>cancelada</code></td></tr>
+  <tr><td><code>prioridad</code></td><td><code>baja</code> · <code>media</code> (por defecto) · <code>alta</code> · <code>critica</code></td></tr>
+  <tr><td><code>categoria</code></td><td><code>hardware</code> · <code>red</code> · <code>software</code> · <code>impresora</code> · <code>otro</code> (por defecto)</td></tr>
+</table>
+
+<h3><span class="m POST">POST</span> /api/v1/incidencias</h3>
+<p>Abre una incidencia. Hay que indicar <code>equipo</code> (hostname, IP, nº de inventario o id) <em>o</em> <code>oficina</code> (nombre, como <code>"Oficina 2.05"</code> o <code>"2.05"</code>, o id).</p>
+<table>
+  <tr><th>Campo</th><th></th></tr>
+  <tr><td><code>equipo</code> / <code>oficina</code></td><td>Uno de los dos.</td></tr>
+  <tr><td><code>titulo</code></td><td>Qué pasa, en una línea (hasta 140). Si falta, se usa la primera línea del detalle.</td></tr>
+  <tr><td><code>detalle</code></td><td>Opcional, hasta 2000.</td></tr>
+  <tr><td><code>categoria</code>, <code>prioridad</code></td><td>Opcionales.</td></tr>
+  <tr><td><code>reportadoPor</code></td><td>Quién avisó (opcional).</td></tr>
+  <tr><td><code>asignadoA</code></td><td>Opcional.</td></tr>
+  <tr><td><code>nueva</code></td><td><code>true</code> para abrir otra aunque ese equipo u oficina ya tenga una abierta.</td></tr>
+</table>
+<p><strong>No se duplican:</strong> si el equipo ya tiene una incidencia abierta o en curso, el aviso se suma a esa (cuenta como repetición, queda en el historial y, si la prioridad nueva es mayor, la sube). Así un monitor puede avisar cada cinco minutos sin llenar la lista. Responde <code>201</code> si la abrió y <code>200</code> si la sumó a una existente.</p>
+<pre><code>Invoke-RestMethod -Method Post -Uri http://SERVIDOR:8097/api/v1/incidencias `
+  -Headers @{ 'x-clave' = 'LA_CLAVE' } -ContentType 'application/json; charset=utf-8' `
+  -Body '{"equipo":"AGRO-PC-23","titulo":"No prende","categoria":"hardware","prioridad":"alta","reportadoPor":"Mesa de ayuda"}'</code></pre>
+<pre><code>curl -X POST http://SERVIDOR:8097/api/v1/incidencias \
+  -H 'x-clave: LA_CLAVE' -H 'content-type: application/json' \
+  -d '{"oficina":"3.10","titulo":"No anda la red en toda la oficina","categoria":"red"}'</code></pre>
+<p>Respuesta (resumida):</p>
+<pre><code>{
+  "nueva": true,
+  "incidencia": {
+    "id": 14, "estado": "abierta", "prioridad": "alta", "categoria": "hardware",
+    "titulo": "No prende", "detalle": "", "origen": "meshcentral", "reportadoPor": "Mesa de ayuda",
+    "equipo": { "id": "pc-…", "hostname": "AGRO-PC-23", "ip": "192.168.6.23", "inventario": "UNS-555", "enModelo": true },
+    "oficina": { "id": "…", "nombre": "Oficina 2.05", "piso": "2º piso", "bloque": "Monoblock", "texto": "Oficina 2.05 · 2º piso · Monoblock" },
+    "ubicacionActual": "Oficina 2.05 · 2º piso · Monoblock",
+    "creada": "2026-12-13T14:02:11.000Z", "repeticiones": 0,
+    "eventos": [ { "fecha": "…", "tipo": "creada", "texto": "No prende", "autor": "Mesa de ayuda", "origen": "meshcentral" } ],
+    "enlace": "http://SERVIDOR:8097/#incidencia=14"
+  }
+}</code></pre>
+<p>El <code>enlace</code> abre el gemelo volando directo a la oficina.</p>
+
+<h3><span class="m GET">GET</span> /api/v1/incidencias</h3>
+<p>Por defecto, las activas (abiertas y en curso), de la más nueva a la más vieja. Filtros, todos opcionales y combinables:</p>
+<table>
+  <tr><td><code>estado</code></td><td><code>activas</code> (por defecto), <code>todas</code>, o una lista: <code>resuelta,cancelada</code></td></tr>
+  <tr><td><code>equipo</code></td><td>hostname, IP o inventario</td></tr>
+  <tr><td><code>oficina</code>, <code>bloque</code>, <code>piso</code></td><td>dónde está ahora lo afectado (<code>bloque=monoblock&amp;piso=p2</code>)</td></tr>
+  <tr><td><code>prioridad</code>, <code>categoria</code></td><td>uno o varios separados por coma</td></tr>
+  <tr><td><code>q</code></td><td>texto en título, detalle, equipo, ubicación o personas</td></tr>
+  <tr><td><code>desde</code>, <code>hasta</code></td><td>fecha ISO de creación (<code>2026-12-01</code>)</td></tr>
+  <tr><td><code>limite</code>, <code>desplazamiento</code></td><td>paginado (100 por defecto)</td></tr>
+</table>
+<p>Devuelve <code>{ "total": 3, "incidencias": [ … ] }</code>.</p>
+
+<h3><span class="m GET">GET</span> /api/v1/incidencias.csv</h3>
+<p>Las mismas incidencias (por defecto, todas) en CSV con <code>;</code> y BOM, para abrir directo en Excel. Incluye horas hasta cerrar.</p>
+
+<h3><span class="m GET">GET</span> /api/v1/incidencias/{id}</h3>
+<p>Una incidencia con todo su historial (<code>eventos</code>).</p>
+
+<h3><span class="m PATCH">PATCH</span> /api/v1/incidencias/{id}</h3>
+<p>Cambia cualquiera de <code>estado</code>, <code>prioridad</code>, <code>categoria</code>, <code>asignadoA</code>, <code>titulo</code>, <code>detalle</code>, <code>solucion</code>. Admite además <code>comentario</code> y <code>autor</code>. Cada cambio queda en el historial.</p>
+<pre><code>curl -X PATCH http://SERVIDOR:8097/api/v1/incidencias/14 -H 'x-clave: LA_CLAVE' -H 'content-type: application/json' \
+  -d '{"estado":"en_curso","asignadoA":"Sergio","comentario":"Voy para allá","autor":"Sergio"}'</code></pre>
+
+<h3><span class="m POST">POST</span> /api/v1/incidencias/{id}/comentarios</h3>
+<p><code>{ "texto": "…", "autor": "…" }</code></p>
+
+<h3><span class="m POST">POST</span> /api/v1/incidencias/{id}/resolver</h3>
+<p>Atajo: <code>{ "solucion": "Se cambió la fuente", "autor": "Sergio" }</code>.</p>
+
+<h2 id="equipos">Equipos y oficinas</h2>
+<h3><span class="m GET">GET</span> /api/v1/equipos</h3>
+<p>Todos los equipos con su ubicación, su estado y sus incidencias activas. El <code>estado</code> es <code>falla</code> (tiene una incidencia activa), <code>ok</code> (responde al ping o mandó un latido), <code>sin_respuesta</code> o <code>desconocido</code>. Filtros: <code>q</code>, <code>estado</code>, <code>oficina</code>, <code>bloque</code>, <code>piso</code>, <code>sinUbicar=1</code>.</p>
+<h3><span class="m GET">GET</span> /api/v1/equipos/{equipo}</h3>
+<p>Un equipo (por hostname, IP o inventario) con sus últimas 20 incidencias.</p>
+<h3><span class="m PUT">PUT</span> /api/v1/equipos/{hostname}</h3>
+<p>Da de alta el equipo o cambia sus datos: <code>ip</code>, <code>inventario</code>, <code>oficina</code> (nombre o id; vacío para sacarlo), <code>notas</code>, <code>hostname</code> (para renombrarlo). Sirve para sincronizar desde un inventario.</p>
+<pre><code>Invoke-RestMethod -Method Put -Uri http://SERVIDOR:8097/api/v1/equipos/AGRO-PC-40 -Headers @{ 'x-clave' = 'LA_CLAVE' } `
+  -ContentType 'application/json' -Body '{"ip":"192.168.6.40","inventario":"UNS-1234","oficina":"4.02"}'</code></pre>
+<h3><span class="m POST">POST</span> /api/v1/equipos/{hostname}/latido</h3>
+<p>La PC avisa que está prendida: <code>{ "ip": "…", "usuario": "…", "so": "…" }</code>. Un latido de los últimos 10 minutos (<code>LATIDO_VIGENCIA</code>) cuenta como «responde» aunque el ping no llegue. Si el equipo no existe, se crea sin ubicar (salvo con <code>AUTORREGISTRO=0</code>). Lo manda solo el <a href="#pcs">script de latido</a>.</p>
+<h3><span class="m GET">GET</span> /api/v1/oficinas</h3>
+<p>Ambientes (sin pasillos) con sus equipos y la cantidad de incidencias activas. Filtros: <code>q</code>, <code>bloque</code>, <code>piso</code>.</p>
+
+<h2 id="consultas">Ubicar, resumen y salud</h2>
+<h3><span class="m GET">GET</span> /api/v1/ubicar?q=AGRO-PC-23</h3>
+<p>¿Dónde está? Busca por hostname, IP o inventario. Si hay coincidencia exacta devuelve esa, si no, hasta 10 parciales.</p>
+<pre><code>[{ "hostname": "AGRO-PC-23", "ambiente": "Oficina 2.05", "piso": "2º piso", "bloque": "Monoblock",
+   "texto": "Oficina 2.05 · 2º piso · Monoblock", "estado": "falla", "enlace": "http://SERVIDOR:8097/#equipo=AGRO-PC-23" }]</code></pre>
+<h3><span class="m GET">GET</span> /api/v1/resumen</h3>
+<p>Para un tablero: equipos por estado, incidencias activas por estado, prioridad, categoría y piso, resueltas en 30 días, horas medias hasta resolver y los 5 equipos con más incidencias en 90 días.</p>
+<h3><span class="m GET">GET</span> /api/v1/salud</h3>
+<p>Para el monitoreo (lo usa el healthcheck de Docker): versión, equipos, incidencias activas, si la escritura está protegida y cuántos avisos hay configurados.</p>
+
+<h2 id="avisos">Avisos: webhook y Telegram</h2>
+<p>Cuando se abre una incidencia, cambia de estado, se asigna o sube de prioridad, el gemelo avisa a:</p>
+<ul>
+  <li><strong>Webhooks</strong>: <code>WEBHOOK_URL</code> (una o varias URLs separadas por comas). Reciben un POST JSON: <code>{ "evento": "incidencia.creada", "texto": "…", "enlace": "…", "incidencia": { … } }</code>. Los eventos son <code>incidencia.creada</code>, <code>incidencia.estado</code>, <code>incidencia.asignada</code> e <code>incidencia.prioridad</code>. Sirve para n8n, Home Assistant, un bot de Slack o Discord, etc.</li>
+  <li><strong>Telegram</strong>: <code>TELEGRAM_TOKEN</code> (de @BotFather) y <code>TELEGRAM_CHAT_ID</code> (el chat o grupo). El mensaje dice qué pasa, en qué oficina y trae el enlace.</li>
+</ul>
+<p>Para que los enlaces de los avisos apunten bien desde afuera, definí <code>URL_PUBLICA</code> (por ejemplo <code>https://mi-servidor.uns.edu.ar/gemelo/</code>). Para probar la configuración: <code>POST /api/v1/avisos/prueba</code>.</p>
+<pre><code>🔴 Nueva incidencia #14 (alta): No prende
+AGRO-PC-23 · Oficina 2.05 · 2º piso · Monoblock
+Reportó: Mesa de ayuda (meshcentral)
+http://SERVIDOR:8097/#incidencia=14</code></pre>
+
+<h2 id="pcs">Scripts para las PCs</h2>
+<p>Se bajan del propio servidor y funcionan con el PowerShell que trae Windows. Usan la clave <code>CLAVE_PC</code>, que solo sirve para esto.</p>
+<h3><a href="scripts/latido.ps1">latido.ps1</a></h3>
+<p>Avisa cada 5 minutos que la PC está prendida, con su IP y el usuario conectado. Así el gemelo sabe qué PCs andan aunque el ping no cruce de VLAN, y las PCs nuevas aparecen solas en «Equipos» para ubicarlas. Se instala como tarea programada (como administrador):</p>
+<pre><code>powershell -ExecutionPolicy Bypass -File latido.ps1 -Servidor http://SERVIDOR:8097 -Clave LA_CLAVE_PC -Instalar</code></pre>
+<h3><a href="scripts/reportar.ps1">reportar.ps1</a></h3>
+<p>Deja en el escritorio un acceso directo <strong>«Reportar un problema»</strong>: quien usa la PC escribe qué le pasa y la incidencia llega marcada en su oficina, sin que tenga que saber el nombre de la máquina.</p>
+<pre><code>powershell -ExecutionPolicy Bypass -File reportar.ps1 -Servidor http://SERVIDOR:8097 -Clave LA_CLAVE_PC -Instalar</code></pre>
+<p>Para desplegarlos en muchas PCs a la vez, se pueden correr desde MeshCentral (ejecutar comando en un grupo) o por GPO.</p>
+
+<h2 id="ejemplos">Ejemplos de integración</h2>
+<h3>Un equipo que se desconecta de MeshCentral</h3>
+<p>Un script o un flujo de n8n que reciba el evento de MeshCentral y llame:</p>
+<pre><code>POST /api/v1/incidencias   (x-clave: la de "meshcentral")
+{ "equipo": "AGRO-PC-23", "titulo": "Agente desconectado", "categoria": "red", "prioridad": "media" }</code></pre>
+<h3>Sincronizar el inventario</h3>
+<pre><code>Import-Csv inventario.csv -Delimiter ';' | ForEach-Object {
+  $cuerpo = @{ ip = $_.ip; inventario = $_.inventario; oficina = $_.oficina } | ConvertTo-Json
+  Invoke-RestMethod -Method Put -Uri "http://SERVIDOR:8097/api/v1/equipos/$($_.hostname)" `
+    -Headers @{ 'x-clave' = 'LA_CLAVE' } -ContentType 'application/json; charset=utf-8' `
+    -Body ([Text.Encoding]::UTF8.GetBytes($cuerpo))
+}</code></pre>
+<h3>¿Dónde está esta PC?</h3>
+<pre><code>(Invoke-RestMethod "http://SERVIDOR:8097/api/v1/ubicar?q=$env:COMPUTERNAME").texto</code></pre>
+
+<h2 id="errores">Errores</h2>
+<p>Los errores responden <code>{ "error": "mensaje en castellano" }</code> con el código HTTP que corresponde: <code>400</code> datos inválidos, <code>401</code> falta la clave, <code>403</code> la clave no alcanza (por ejemplo, la de las PCs para cambiar el modelo), <code>404</code> no existe el equipo, la oficina o la incidencia, <code>409</code> conflicto de versión del modelo, <code>413</code> cuerpo de más de 5 MB.</p>
+</main>
+</body>
+</html>

@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gemelo digital · Agronomía UNS</title>
+<link rel="stylesheet" href="estilos.css">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<script type="importmap">{"imports":{"three":"./vendor/three/build/three.module.js","three/addons/":"./vendor/three/examples/jsm/"}}</script>
+</head>
+<body>
+<header class="barra">
+  <div class="marca">
+    <span class="logo" aria-hidden="true"></span>
+    <div><strong>Gemelo digital</strong><small>Depto. de Agronomía · UNS</small></div>
+  </div>
+  <form id="formBuscar" class="buscar" role="search" autocomplete="off">
+    <input id="buscar" type="search" placeholder="¿Dónde está? Hostname, IP, nº de inventario u oficina" aria-label="Buscar equipo u oficina">
+    <ul id="sugerencias" class="sugerencias" role="listbox" hidden></ul>
+  </form>
+  <div class="segmentado" role="group" aria-label="Vista">
+    <button type="button" data-vista="3d" class="activo">3D</button>
+    <button type="button" data-vista="plano">Plano</button>
+  </div>
+  <label class="interruptor" title="Separa los pisos para verlos todos a la vez"><input type="checkbox" id="separar"> Separar pisos</label>
+  <span id="guardado" class="guardado" aria-live="polite"></span>
+</header>
+
+<aside class="lateral">
+  <nav class="pestanas" role="tablist">
+    <button type="button" data-pestana="incidencias" class="activo">Incidencias <span id="nIncidencias" class="insignia" hidden>0</span></button>
+    <button type="button" data-pestana="equipos">Equipos</button>
+    <button type="button" data-pestana="edificio">Edificio</button>
+  </nav>
+
+  <section id="pIncidencias" class="panel">
+    <div class="herramientas">
+      <button type="button" class="primario" data-acc="reportar">Nueva incidencia</button>
+      <label class="interruptor chico"><input type="checkbox" id="seguir"> Ir a cada incidencia nueva</label>
+    </div>
+    <div id="listaIncidencias"></div>
+  </section>
+
+  <section id="pEquipos" class="panel" hidden>
+    <div class="herramientas">
+      <input id="filtroPcs" type="search" placeholder="Filtrar equipos…" aria-label="Filtrar equipos">
+      <button type="button" data-acc="nuevo-pc" title="Agregar un equipo">+ Equipo</button>
+      <button type="button" data-acc="importar" title="Importar desde CSV o desde el Panel de PCs">Importar</button>
+    </div>
+    <div id="resumenPcs" class="resumen"></div>
+    <div id="listaPcs"></div>
+  </section>
+
+  <section id="pEdificio" class="panel" hidden></section>
+</aside>
+
+<main class="escenario">
+  <div id="vista3d" class="vista"></div>
+  <div id="vistaPlano" class="vista" hidden></div>
+  <div id="ascensor" class="ascensor" aria-label="Pisos"></div>
+  <div id="ficha" class="ficha" hidden></div>
+  <div id="tooltip" class="tooltip" hidden></div>
+  <div id="ayudaPlano" class="ayuda-plano" hidden>Arrastrá en un lugar vacío para crear un ambiente · arrastrá un ambiente para moverlo y sus bordes para cambiarle el tamaño · Supr borra · Ctrl+Z deshace</div>
+  <div id="creditos" class="creditos">Contornos © colaboradores de OpenStreetMap</div>
+</main>
+
+<div id="avisos" class="avisos" aria-live="polite"></div>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
